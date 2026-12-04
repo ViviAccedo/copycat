@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "copycat",
+  "description": "copycat: turns the requests you repeat into personal skills.",
+  "owner": {
+    "name": "Viviana Vega",
+    "url": "https://github.com/ViviAccedo"
+  },
+  "plugins": [
+    {
+      "name": "copycat",
+      "description": "Notices requests you repeat, offers to save them as personal skills, and shows them in a local dashboard.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}

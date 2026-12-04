@@ -1,0 +1,21 @@
+{
+  "name": "copycat",
+  "interface": {
+    "displayName": "copycat"
+  },
+  "plugins": [
+    {
+      "name": "copycat",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/ViviAccedo/copycat.git",
+        "ref": "main"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

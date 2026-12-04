@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "copycat",
+  "version": "1.0.2",
+  "description": "Notices requests you repeat across sessions, offers to save them as personal skills, and shows them in a local dashboard.",
+  "author": {
+    "name": "Viviana Vega",
+    "url": "https://github.com/ViviAccedo"
+  },
+  "homepage": "https://github.com/ViviAccedo/copycat",
+  "repository": "https://github.com/ViviAccedo/copycat",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "productivity",
+    "claude-code",
+    "codex"
+  ]
+}
