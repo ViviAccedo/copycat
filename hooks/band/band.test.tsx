@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import { catSvg } from './cat'
 
 // a 1x1 transparent PNG
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
@@ -15,9 +16,6 @@ const SEEDED = {
   week: 2,
   pending: true,
   hidden: false,
-  open: true,
-  fresh: 1,
-  recent: true,
 }
 
 for (const surface of ['terminal', 'desktop'] as const) {
@@ -36,31 +34,12 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect((await ui.find({ type: 'Text', text: /EXPEDIENTES/ }))).toBeUndefined()
     expect((await ui.find({ type: 'Text', text: /PATTERN DETECTED/ }))).toBeDefined()
     expect((await ui.find({ type: 'Text', text: /copycat-pr-review/ }))).toBeDefined()
-    // the open menu shows the same drawn cat as the closed icon
-    if (surface === 'desktop') expect(await ui.find({ type: 'Svg' })).toBeDefined()
-    await ui.unmount()
-  })
-}
-
-for (const surface of ['terminal', 'desktop'] as const) {
-  test(`closed on ${surface}, the band is only the cat, with "!" for a new skill`, async ($, on) => {
-    let opened = false
-    on('state.get', () => ({ value: { value: { ...SEEDED, open: opened }, version: 1 } }))
-    on('state.set', (_$, e: any) => { opened = Boolean(e.value?.open); return { value: { isSet: true, version: 2 } } })
-    on('clock.now', () => ({ value: Date.now() }))
-    on('store.set', () => ({ value: undefined }))
-    const ui = await $.ui.mount({ plugin: 'copycat', surface, component: 'AbovePrompt', props: { bodyColumns: 120, hasSurvey: false } as any })
-    expect(await ui.find({ key: 'open' }), 'open').toBeDefined()
-    expect(await ui.find({ key: 'dashboard' }), 'dash').toBeUndefined()
-    expect(await ui.find({ type: 'Text', text: /●/ }), 'dot').toBeUndefined()
-    if (surface === 'desktop') expect(await ui.find({ type: 'Svg', props: { alt: 'copycat !' } } as any)).toBeDefined()
-    // the waving paw is part of the one drawing, shown by its own :hover
-    if (surface === 'desktop') expect(((await ui.find({ type: 'Svg' })) as any)?.props?.source).toContain('svg:hover .wave')
-    else expect(await ui.find({ type: 'Text', text: /!/ })).toBeDefined()
-    // clicking the cat's keyboard (a blank link, no Button to invert grey) opens the menu
+    expect(await ui.find({ key: 'close' }), 'no ×: the menu is always open').toBeUndefined()
+    // the bar's cat is the big one (48x45) and waves on hover
     if (surface === 'desktop') {
-      await ui.press({ key: 'open', link: { href: 'https://copycat.invalid/open' } })
-      expect(opened, 'menu opened').toBe(true)
+      const cat = (await ui.find({ type: 'Svg' })) as any
+      expect([cat?.props?.width, cat?.props?.height]).toEqual([48, 45])
+      expect(cat?.props?.source).toContain('svg:hover .wave')
     }
     await ui.unmount()
   })
@@ -80,9 +59,8 @@ for (const surface of ['terminal', 'desktop'] as const) {
   })
 }
 
-for (const open of [false, true])
-  test(`the terminal menu (${open ? 'open' : 'closed'}) shows COPYCAT and no cat`, async ($, on) => {
-    on('state.get', () => ({ value: { value: { ...SEEDED, open }, version: 1 } }))
+test('the terminal menu shows COPYCAT and no cat', async ($, on) => {
+    on('state.get', () => ({ value: { value: SEEDED, version: 1 } }))
     on('clock.now', () => ({ value: Date.now() }))
     on('store.set', () => ({ value: undefined }))
     on('fs.read', () => ({ value: { base64: PNG } }))
@@ -140,7 +118,7 @@ for (const b of BLOCKS)
 
 for (const surface of ['terminal', 'desktop'] as const) {
   test(`a hidden cat draws nothing on ${surface}`, async ($, on) => {
-    on('state.get', () => ({ value: { value: { ...SEEDED, open: false, hidden: true }, version: 1 } }))
+    on('state.get', () => ({ value: { value: { ...SEEDED, hidden: true }, version: 1 } }))
     on('clock.now', () => ({ value: Date.now() }))
     on('store.set', () => ({ value: undefined }))
     const ui = await $.ui.mount({ plugin: 'copycat', surface, component: 'AbovePrompt', props: { bodyColumns: 120, hasSurvey: false } as any })
@@ -198,12 +176,48 @@ test('a pending pattern adds SAVE AS SKILL, which answers yes as the person', as
   await none.unmount()
 })
 
-test('the first session after install: the closed cat waves hello', async ($, on) => {
-  on('state.get', () => ({ value: { value: { ...SEEDED, open: false, fresh: 0, recent: false, welcome: true }, version: 1 } }))
+test("the first session after install: the bar's cat waves hello", async ($, on) => {
+  on('state.get', () => ({ value: { value: { ...SEEDED, welcome: true }, version: 1 } }))
   on('store.set', () => ({ value: undefined }))
-  on('clock.now', () => ({ value: Date.now() }))
   const ui = await $.ui.mount({ plugin: 'copycat', surface: 'desktop', component: 'AbovePrompt', props: { bodyColumns: 120, hasSurvey: false } as any })
   const src = ((await ui.find({ type: 'Svg' })) as any).props.source as string
   expect(src).not.toContain('class="rest"') // the paw is up, not typing
+  await ui.unmount()
+})
+
+test('a fresh install, nothing stored: the whole menu shows', async ($, on) => {
+  on('state.get', () => ({ value: { value: undefined, version: 0 } }))
+  on('store.get', () => ({ value: undefined }))
+  const ui = await $.ui.mount({ plugin: 'copycat', surface: 'desktop', component: 'AbovePrompt', props: { bodyColumns: 120, hasSurvey: false } as any })
+  expect(await ui.find({ key: 'dashboard' })).toBeDefined()
+  expect(await ui.find({ key: 'open' })).toBeUndefined()
+  await ui.unmount()
+})
+
+// the bar's cat follows the session's last notice: lens, stars (as the "Skill used" message), filing, tossing, crossed paws
+const NOTICE_CATS = [
+  ['learned', '#dff3ff'],
+  ['used', '#f5c542'],
+  ['filed', '>NEW<'],
+  ['removed', 'animateMotion'],
+  ['cross', '#e8140a'],
+] as const
+for (const [notice, mark] of NOTICE_CATS)
+  test(`after a ${notice} notice the bar shows its cat`, async ($, on) => {
+    on('state.get', () => ({ value: { value: { ...SEEDED, notice }, version: 1 } }))
+    on('store.set', () => ({ value: undefined }))
+    const ui = await $.ui.mount({ plugin: 'copycat', surface: 'desktop', component: 'AbovePrompt', props: { bodyColumns: 120, hasSurvey: false } as any })
+    const src = ((await ui.find({ type: 'Svg' })) as any).props.source as string
+    expect(src).toContain(mark)
+    expect(src).not.toBe(catSvg('idle'))
+    await ui.unmount()
+  })
+
+test('no notice: the plain cat', async ($, on) => {
+  on('state.get', () => ({ value: { value: SEEDED, version: 1 } }))
+  on('store.set', () => ({ value: undefined }))
+  const ui = await $.ui.mount({ plugin: 'copycat', surface: 'desktop', component: 'AbovePrompt', props: { bodyColumns: 120, hasSurvey: false } as any })
+  const src = ((await ui.find({ type: 'Svg' })) as any).props.source as string
+  expect(src).toBe(catSvg('idle'))
   await ui.unmount()
 })

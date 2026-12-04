@@ -6,13 +6,10 @@ export type Band = {
   total: number
   week: number
   pending: boolean
-  open: boolean
   /** the person hid the cat (/cat brings it back) */
   hidden: boolean
-  /** learned skills created since the menu was last opened */
-  fresh?: number
-  /** a learned skill was used in the last few minutes */
-  recent?: boolean
+  /** the session's last copycat notice, until the next prompt: the bar's cat matches it */
+  notice?: 'learned' | 'used' | 'filed' | 'removed' | 'cross'
   /** this is the first session after install: the cat waves hello */
   welcome?: boolean
   /** a one-off act playing in the band: putting on the disguise before hiding, or taking it off on /catshow */

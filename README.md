@@ -27,7 +27,7 @@ copycat notices. When the same kind of request shows up in two sessions, it asks
 
 <p align="center"><img src="assets/readme/cases.png" width="880" alt="Five case files. Watches: each prompt is compared with your earlier ones, on your machine. Asks: the same kind of task in two sessions gets &quot;Save it as a skill? Reply yes or no&quot;; a no means it never asks about that one again. Saves: on yes, the assistant writes a copycat skill in plain Markdown you own and can edit. Reuses: a short request loads the skill; when you correct it, the skill is updated and the notice says so. Tracks: a local dashboard lists every learned skill, its uses, earlier versions and the trash."></p>
 
-In Claude Code a small band above the prompt shows your learned skills and buttons for the dashboard, saving a skill and hiding the cat. Its notices come with an animated cat in the desktop app and a still one in terminals that show images (kitty, Ghostty, iTerm2 3.5+). In Codex the notices are plain text.
+In Claude Code a small band above the prompt shows your learned skills and buttons for the dashboard, saving a skill and hiding the cat. Its cat matches the latest notice (a magnifying glass for a pattern or a new skill, stars for a skill used) until your next prompt. Its notices come with an animated cat in the desktop app and a still one in terminals that show images (kitty, Ghostty, iTerm2 3.5+). In Codex the notices are plain text.
 
 <p align="center"><img src="assets/readme/dashboard.png" width="880" alt="The copycat dashboard with demo data: 34 learned skills, a 30-day activity chart and the latest learned skills."></p>
 

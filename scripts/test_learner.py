@@ -185,3 +185,32 @@ assert not list(L.DATA.glob(".state-*.tmp"))
 said = hook(L.cmd_prompt, {"prompt": "deploy the docs now please", "session_id": "c9"})
 assert "no Skill tool (Codex)" in said
 print("copilot fixes ok")
+
+# the band's cat follows the last notice of each session, until the next prompt there
+kind = lambda s: ((L.load_state().get("notice") or {}).get(s) or {}).get("kind")
+L.save_state({**L.load_state(), "pending": None})
+hook(L.cmd_prompt, {"prompt": "write the weekly delivery status for the team in a table", "session_id": "n1"})
+assert kind("n1") is None
+hook(L.cmd_prompt, {"prompt": "write the weekly delivery status for the team in a table please", "session_id": "n2"})
+assert kind("n2") == "learned", "pattern detected: the lens"
+hook(L.cmd_prompt, {"prompt": "no", "session_id": "n2"})
+assert kind("n2") == "cross", "said no: crossed paws"
+hook(L.cmd_prompt, {"prompt": "thanks, that is all for today", "session_id": "n2"})
+assert kind("n2") is None, "the next prompt clears it"
+make("copycat-n")
+hook(L.cmd_prompt, {"prompt": "something else entirely for now", "session_id": "n3"})
+hook(L.cmd_skill_used, {"tool_input": {"skill": "copycat-n"}, "session_id": "n3"})
+assert kind("n3") == "used", "skill used: the stars"
+assert kind("n1") is None, "other sessions untouched"
+# the skill's file changed during the turn: "Skill updated", the filing cat
+clock[0] = dt.datetime.now().astimezone() - dt.timedelta(seconds=5)
+hook(L.cmd_prompt, {"prompt": "one more small change please", "session_id": "n3"})
+(L.SKILLS / "copycat-n" / "SKILL.md").write_text("---\nname: copycat-n\ndescription: test\n---\nStep two.\n")
+hook(L.cmd_stop, {"session_id": "n3"})
+assert kind("n3") == "filed", "skill updated: the filing cat"
+# a turn that changed no skill file keeps its notice
+clock[0] = dt.datetime.now().astimezone() + dt.timedelta(seconds=5)
+hook(L.cmd_prompt, {"prompt": "and another unrelated question", "session_id": "n3"})
+hook(L.cmd_stop, {"session_id": "n3"})
+assert kind("n3") is None
+print("notices ok")

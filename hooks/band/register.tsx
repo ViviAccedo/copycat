@@ -8,7 +8,7 @@ import type { Band, SkillRow } from './types'
 // Everything copycat shows is English. One cat everywhere: the drawing (desktop, Svg) or the same cat as a
 // still picture (terminal, Image, where the terminal can show pictures; the emoji elsewhere).
 
-const EMPTY: Band = { lang: 'en', skills: [], total: 0, week: 0, pending: false, open: true, hidden: false }
+const EMPTY: Band = { lang: 'en', skills: [], total: 0, week: 0, pending: false, hidden: false }
 const band = atom({ plugin: 'copycat', key: 'band' } as const, EMPTY)
 const load = async ($: EngineInterface): Promise<Band> => ({ ...EMPTY, ...(await read($, band)) })
 
@@ -22,10 +22,7 @@ const WORD_ROOM_TERM = '\u00a0'.repeat(9) // COPYCAT (7) and a space, from the q
 // the menu header's cat, used in every message too (px; the drawing is 64x60)
 const SMALL_W = 22
 const SMALL_H = 21
-// the click target over the keyboard: a blank link (text would show behind the cat); OPEN is never opened, the press is ours
-const FILL = '\u00a0'.repeat(6)
-const OPEN = 'https://copycat.invalid/open'
-// the closed cat's size in px (the drawing is 64x60)
+// the menu bar's cat in px (the drawing is 64x60)
 const CAT_W = 48
 const CAT_H = 45
 const DAY = 24 * 60 * 60 * 1000
@@ -65,6 +62,8 @@ function parseJsonl(text: string): Usage[] {
   }
   return out
 }
+
+const NOTICES: unknown[] = ['learned', 'used', 'filed', 'removed', 'cross']
 
 // Reads what the Python hooks wrote: learned skills (with meta.json), usage log, state.
 async function refresh($: EngineInterface) {
@@ -107,25 +106,20 @@ async function refresh($: EngineInterface) {
   const counted = usage.filter(u => known.has(u.skill))
   const week = counted.filter(u => now - Date.parse(u.ts) < 7 * DAY).length
   const hidden = (await $.store.get('hidden')) === true
-  // open until the person closes it once, so a fresh install shows the whole menu, not just the cat
-  const isOpen = (await $.store.get('open')) !== false
-  // "new" = created after the menu was last opened; opening it marks them seen
-  const seen = Number((await $.store.get('seen')) ?? 0)
-  const fresh = names.filter(n => Date.parse(created[n] ?? '') > seen).length
-  // shortcut: "recent" is judged when the band refreshes (each tool call / turn end), not on a live timer
-  const recent = counted.some(u => now - Date.parse(u.ts) < 10 * 60 * 1000)
+  // the last copycat notice of this session (written by the Python hooks, cleared by the next prompt): the bar's cat matches it
+  const kind = state.notice?.[session]?.kind
+  const notice = NOTICES.includes(kind) ? (kind as Band['notice']) : undefined
 
   // the first session after install (marked by the Python SessionStart hook): the cat waves hello
   const welcome = Boolean(session) && state.welcome_session === session
-  await update($, band, b => ({ ...EMPTY, ...b, lang, skills, total: counted.length, week, pending: Boolean(state.pending), hidden, open: isOpen, fresh, recent, welcome }))
+  await update($, band, b => ({ ...EMPTY, ...b, lang, skills, total: counted.length, week, pending: Boolean(state.pending), hidden, notice, welcome }))
 }
 
 const setAct = ($: EngineInterface, act: Band['act']) => update($, band, x => ({ ...x, act }))
 
 async function setHidden($: EngineInterface, hidden: boolean) {
-  await update($, band, x => ({ ...x, hidden, open: false }))
+  await update($, band, x => ({ ...x, hidden }))
   await $.store.set('hidden', hidden)
-  await $.store.set('open', false)
 }
 
 // the terminal's cat: the PNG of each mood (assets/cat-<mood>.png), read once; unmask ends as the plain cat
@@ -203,6 +197,13 @@ export const register: Register = on => {
     )
   }).catch(($, e, next) => next(e))
 
+  // a new prompt clears the last notice (the Python prompt hook, inside next): the cat goes back to normal
+  on('prompt.submit', async ($, e, next) => {
+    const result = await next(e)
+    await refresh($).catch(() => undefined)
+    return result
+  }).catch(($, e, next) => next(e))
+
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     // after next: the Python Stop hook has written this turn's usage by then
@@ -278,36 +279,30 @@ export const register: Register = on => {
     const b = await load($)
     if (b.hidden && b.act !== 'disguise') return below ?? next(e)
     const t = T
-    const now = await $.clock.now()
     const used = b.skills.filter(s => s.inSession)
-    // learning beats using: the magnifying glass stays until the menu is opened
-    const mood: Mood = b.act ?? (b.fresh ? 'learned' : b.welcome ? 'wave' : b.recent ? 'used' : 'idle')
+    // the cat of the session's last notice (lens, stars, filing...), else waving on the first session, else the plain cat
+    const mood: Mood = b.act ?? b.notice ?? (b.welcome ? 'wave' : 'idle')
 
-    // the cat puts on its detective disguise in the closed row, then the row goes
+    // the cat puts on its detective disguise in the bar, then the band goes
     const hide = async () => {
-      await update($, band, x => ({ ...x, open: false, act: 'disguise' }))
-      await $.store.set('open', false)
+      await setAct($, 'disguise')
       await $.clock.sleep(ACT_MS)
       await setHidden($, true)
       await setAct($, undefined)
       $.ui.toast(t.hidden)
     }
     const save = () => $.prompt.submit({ text: t.saveText, asUser: true })
-    const setOpen = async (open: boolean) => {
-      await update($, band, x => ({ ...x, open, ...(open ? { fresh: 0 } : {}) }))
-      await $.store.set('open', open)
-      if (open) await $.store.set('seen', now)
-    }
     const dashboard = () => openDashboard($).catch(() => $.ui.toast(t.noDash))
     const learn = () => $.command.run({ command: 'copycat:learn', args: '' })
 
     const { Box, Text, Button } = $.ui.resolve(e)
-    const els = $.ui.resolve(e) as { Svg?: any; Markdown?: any }
-    // the closed cat: the big interactive drawing on desktop; the terminal shows the word
-    const drawn = Boolean(els.Svg) && e.surface !== 'terminal'
+    const els = $.ui.resolve(e) as { Svg?: any }
     const width = e.surface === 'terminal' ? e.props.bodyColumns : undefined
-    // the terminal menu has no cat, only the word (it is already in the header)
-    const cat = e.surface === 'terminal' ? null : await smallCat($, e, mood)
+    // the bar's cat: the big interactive drawing on desktop (it waves on hover); the terminal menu has only the word
+    const cat =
+      e.surface !== 'terminal' && els.Svg ? (
+        <els.Svg key="cat" source={catSvg(mood)} alt="copycat" width={CAT_W} height={CAT_H} isInteractive />
+      ) : null
     const stack = (mine: NonNullable<typeof below>) => (below ? <Box flexDirection="column">{mine}{below}</Box> : mine)
 
     // A faint green card, apart from ponytail's plain row; translucent, so it sits on light and dark alike.
@@ -364,41 +359,9 @@ export const register: Register = on => {
           {action('learn', t.learn, learn)}
           <Text size="caption" color={C.muted}>·</Text>
           {action('hide', t.hide, hide)}
-          <Text size="caption" color={C.muted}>·</Text>
-          {action('close', '×', () => setOpen(false))}
         </Box>
       </Box>
     )
-
-    // Closed: one small icon at the right end of the row, just above the prompt.
-    if (!b.open) {
-      return stack(
-        <Box flexDirection="row" alignItems="center" width={width}>
-          <Box flexGrow={1} />
-          {drawn ? (
-            // One interactive drawing: hovering its top makes the cat wave (CSS :hover in the SVG).
-            // The click goes on a blank markdown link over the bottom row (the keyboard): a Button would
-            // block that hover and the app inverts a Button under the pointer (the grey square).
-            // shortcut: rows are character cells; if the hover or click area feels off, adjust top/height.
-            <Box key="cat" position="relative" width={6} height={3}>
-              <els.Svg source={catSvg(mood)} alt={`copycat${b.fresh ? ' !' : ''}`} width={CAT_W} height={CAT_H} isInteractive />
-              <Box position="absolute" top={2} left={0} width={6} height={1}>
-                <els.Markdown key="open" text={`[${FILL}](${OPEN})`} pressableLinks={[OPEN]} onLinkPress={() => setOpen(true)} />
-              </Box>
-            </Box>
-          ) : (
-            // The terminal: the word, then a small button that opens the menu; "!" for a new skill.
-            <Box flexDirection="row" alignItems="center" gap={1}>
-              <Text mono weight="semibold" color={C.amber}>
-                {WORD}
-              </Text>
-              <Button key="open" plain label="▾" onPress={() => setOpen(true)} />
-              {b.fresh ? <Text color="warning">!</Text> : null}
-            </Box>
-          )}
-        </Box>
-      )
-    }
 
     return stack(
       <Box flexDirection="column" width={width} {...frame}>

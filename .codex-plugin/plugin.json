@@ -1,6 +1,6 @@
 {
   "name": "copycat",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Notices requests you repeat across sessions, offers to save them as personal skills, and shows them in a local dashboard.",
   "author": {
     "name": "Viviana Vega",

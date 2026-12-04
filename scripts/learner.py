@@ -602,6 +602,30 @@ def remember_skill(state, session, name):
         del m[k]
 
 
+def set_notice(state, session, kind):
+    """The band's cat follows the last copycat notice of the session: learned (lens), used (stars), filed, removed,
+    cross. A new prompt in that session clears it (clear_notice)."""
+    if not session:
+        return
+    m = state.setdefault("notice", {})
+    cur = m.pop(session, {})
+    cur["kind"] = kind
+    m[session] = cur
+    for k in list(m)[:-50]:
+        del m[k]
+
+
+def clear_notice(state, session):
+    """A new prompt: the band's cat goes back to normal; 'since' lets the Stop hook spot a skill edited this turn."""
+    if not session:
+        return
+    m = state.setdefault("notice", {})
+    m.pop(session, None)
+    m[session] = {"since": iso()}
+    for k in list(m)[:-50]:
+        del m[k]
+
+
 def cmd_prompt():
     _prompt()
     if EXTRA:  # nothing else was said: say only the notes (a removal, a possible skill update)
@@ -618,6 +642,12 @@ def _prompt():
         EXTRA.append(removed_note(gone))
     prompt = (data.get("prompt") or "").strip()
     session = data.get("session_id", "")
+    if session:
+        state = load_state()
+        clear_notice(state, session)
+        if gone:
+            set_notice(state, session, "removed")
+        save_state(state)
     if not prompt or prompt.startswith(("/", "<")):
         return
     state = load_state()
@@ -638,12 +668,15 @@ def _prompt():
         pend["await"] = None
         save_state(state)
     if reply == "yes":
+        set_notice(state, session, "learned")  # the reply ends with "New skill"
+        save_state(state)
         emit({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": learn_note(pend)}})
         return
     if reply == "no":
         state.pop("pending", None)
         state["dismissed"] = state.get("dismissed", []) + pend.get("ids", [])
         state["rejected"] = (state.get("rejected", []) + pend.get("examples", [])[-3:])[-60:]
+        set_notice(state, session, "cross")
         save_state(state)
         emit({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": declined_note()}})
         return
@@ -691,6 +724,7 @@ def _prompt():
         seen = set(pend.get("sessions", [])) | {session}
         pend.update(asked=2, sessions=sorted(seen), **{"await": session}, ids=pend.get("ids", []) + [rec["id"]],
                     examples=(pend.get("examples", []) + [prompt[:1500]])[-6:])
+        set_notice(state, session, "learned")
         save_state(state)
         emit({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": ask_note(len(seen), True)}})
         return
@@ -713,6 +747,7 @@ def _prompt():
     state["pending"] = {"ts": iso(), "session": session, "await": session, "asked": 1, "sessions": sorted(sessions),
                         "ids": [h["id"] for h in similar] + [rec["id"]],
                         "examples": [h["text"][:1500] for h in similar] + [prompt[:1500]]}
+    set_notice(state, session, "learned")
     save_state(state)
     emit({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": ask_note(len(sessions), False)}})
 
@@ -739,6 +774,7 @@ def cmd_skill_used():
     append_jsonl(USAGE, {"ts": iso(), "session": session, "skill": name, "cwd": data.get("cwd", "")})
     state = load_state()
     remember_skill(state, session, name)
+    set_notice(state, session, "used")
     save_state(state)
     n = sum(1 for u in usage if u.get("skill") == name) + 1
     emit({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": (
@@ -767,6 +803,11 @@ def cmd_start():
 
 
 def cmd_stop():
+    data = stdin_json()
+    try:
+        note_update(data.get("session_id", ""))
+    except Exception:
+        pass
     try:
         build_dashboard()
     except Exception:
@@ -775,6 +816,19 @@ def cmd_stop():
         sync_links()
     except OSError:
         pass
+
+
+def note_update(session):
+    """End of a turn: a learned skill whose SKILL.md changed during it was updated ("Skill updated"), unless this turn
+    created a new skill (its notice stays the lens)."""
+    n = (load_state().get("notice") or {}).get(session) or {}
+    if not n.get("since") or n.get("kind") == "learned":
+        return
+    since = parse(n["since"]).timestamp()
+    if any((Path(s["dir"]) / "SKILL.md").stat().st_mtime >= since for s in learned_skills()):
+        state = load_state()
+        set_notice(state, session, "filed")
+        save_state(state)
 
 
 # ---------- manual commands ----------
