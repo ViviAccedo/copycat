@@ -23,8 +23,8 @@ const WORD_ROOM_TERM = '\u00a0'.repeat(9) // COPYCAT (7) and a space, from the q
 const SMALL_W = 22
 const SMALL_H = 21
 // the menu bar's cat in px (the drawing is 64x60)
-const CAT_W = 48
-const CAT_H = 45
+const CAT_W = 32
+const CAT_H = 30
 const DAY = 24 * 60 * 60 * 1000
 
 // The menu is English (the user's own skill names and phrases are shown as they are).

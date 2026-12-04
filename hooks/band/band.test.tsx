@@ -35,10 +35,10 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect((await ui.find({ type: 'Text', text: /PATTERN DETECTED/ }))).toBeDefined()
     expect((await ui.find({ type: 'Text', text: /copycat-pr-review/ }))).toBeDefined()
     expect(await ui.find({ key: 'close' }), 'no ×: the menu is always open').toBeUndefined()
-    // the bar's cat is the big one (48x45) and waves on hover
+    // the bar's cat is half the drawing (32x30) and waves on hover
     if (surface === 'desktop') {
       const cat = (await ui.find({ type: 'Svg' })) as any
-      expect([cat?.props?.width, cat?.props?.height]).toEqual([48, 45])
+      expect([cat?.props?.width, cat?.props?.height]).toEqual([32, 30])
       expect(cat?.props?.source).toContain('svg:hover .wave')
     }
     await ui.unmount()

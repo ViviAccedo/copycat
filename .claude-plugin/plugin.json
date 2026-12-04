@@ -1,7 +1,7 @@
 {
   "name": "copycat",
   "displayName": "copycat",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Notices requests you repeat across sessions, offers to save them as personal skills, and shows them in a local dashboard. Claude Code and Codex, macOS and Linux.",
   "author": {
     "name": "Viviana Vega",
