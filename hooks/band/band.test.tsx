@@ -40,6 +40,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
       const cat = (await ui.find({ type: 'Svg' })) as any
       expect([cat?.props?.width, cat?.props?.height]).toEqual([32, 30])
       expect(cat?.props?.source).toContain('svg:hover .wave')
+      expect(cat?.props?.source, 'centred frame').toContain('viewBox="0 -6 64 60"')
     }
     await ui.unmount()
   })
@@ -209,7 +210,7 @@ for (const [notice, mark] of NOTICE_CATS)
     const ui = await $.ui.mount({ plugin: 'copycat', surface: 'desktop', component: 'AbovePrompt', props: { bodyColumns: 120, hasSurvey: false } as any })
     const src = ((await ui.find({ type: 'Svg' })) as any).props.source as string
     expect(src).toContain(mark)
-    expect(src).not.toBe(catSvg('idle'))
+    expect(src).not.toBe(catSvg('idle').replace('0 -12 64 60', '0 -6 64 60'))
     await ui.unmount()
   })
 
@@ -218,6 +219,6 @@ test('no notice: the plain cat', async ($, on) => {
   on('store.set', () => ({ value: undefined }))
   const ui = await $.ui.mount({ plugin: 'copycat', surface: 'desktop', component: 'AbovePrompt', props: { bodyColumns: 120, hasSurvey: false } as any })
   const src = ((await ui.find({ type: 'Svg' })) as any).props.source as string
-  expect(src).toBe(catSvg('idle'))
+  expect(src).toBe(catSvg('idle').replace('0 -12 64 60', '0 -6 64 60'))
   await ui.unmount()
 })

@@ -26,6 +26,8 @@ const SMALL_H = 21
 const CAT_W = 32
 const CAT_H = 30
 const DAY = 24 * 60 * 60 * 1000
+// the drawing keeps room on top for the hat and stars; in the bar its frame moves down so the cat sits level with COPYCAT
+const barCat = (mood: Mood) => catSvg(mood).replace('viewBox="0 -12 64 60"', 'viewBox="0 -6 64 60"')
 
 // The menu is English (the user's own skill names and phrases are shown as they are).
 const T = {
@@ -301,7 +303,7 @@ export const register: Register = on => {
     // the bar's cat: the big interactive drawing on desktop (it waves on hover); the terminal menu has only the word
     const cat =
       e.surface !== 'terminal' && els.Svg ? (
-        <els.Svg key="cat" source={catSvg(mood)} alt="copycat" width={CAT_W} height={CAT_H} isInteractive />
+        <els.Svg key="cat" source={barCat(mood)} alt="copycat" width={CAT_W} height={CAT_H} isInteractive />
       ) : null
     const stack = (mine: NonNullable<typeof below>) => (below ? <Box flexDirection="column">{mine}{below}</Box> : mine)
 
