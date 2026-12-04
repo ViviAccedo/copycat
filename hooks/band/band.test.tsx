@@ -33,7 +33,8 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect((await ui.find({ type: 'Text', text: /^\s*COPYCAT\s*$/ }))).toBeDefined()
     expect((await ui.find({ type: 'Text', text: /EXPEDIENTES/ }))).toBeUndefined()
     expect((await ui.find({ type: 'Text', text: /PATTERN DETECTED/ }))).toBeDefined()
-    expect((await ui.find({ type: 'Text', text: /copycat-pr-review/ }))).toBeDefined()
+    // the reply's notice names the skill; the bar does not repeat it
+    expect((await ui.find({ type: 'Text', text: /copycat-pr-review/ }))).toBeUndefined()
     expect(await ui.find({ key: 'close' }), 'no ×: the menu is always open').toBeUndefined()
     // the bar's cat is half the drawing (32x30) and waves on hover
     if (surface === 'desktop') {

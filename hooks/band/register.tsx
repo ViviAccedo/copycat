@@ -281,7 +281,6 @@ export const register: Register = on => {
     const b = await load($)
     if (b.hidden && b.act !== 'disguise') return below ?? next(e)
     const t = T
-    const used = b.skills.filter(s => s.inSession)
     // the cat of the session's last notice (lens, stars, filing...), else waving on the first session, else the plain cat
     const mood: Mood = b.act ?? b.notice ?? (b.welcome ? 'wave' : 'idle')
 
@@ -341,11 +340,6 @@ export const register: Register = on => {
         <Text>
           <Text mono bold color={C.light}>{b.total}</Text> <Text color={C.muted}>{t.uses(b.total)}</Text>
         </Text>
-        {used.length > 0 && (
-          <Text mono color={C.amber} wrap="truncate-end">
-            ✓ {used.map(s => s.name).join(', ')}
-          </Text>
-        )}
         {b.pending && (
           <Text mono bold color={C.red}>
             [{t.pending}]
